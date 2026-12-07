@@ -91,6 +91,7 @@ impl State {
                     .get_mut(&dev)
                     .and_then(|card| card.surfaces.get_mut(&crtc))
                 {
+                    log!("surface flipped");
                     surface.flipping = false;
                 }
             }

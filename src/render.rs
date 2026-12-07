@@ -9,7 +9,9 @@ pub struct Pixman {
 impl Pixman {
     pub fn new() -> Result<Self, Box<dyn Error>> {
         let pixman = PixmanRenderer::new()?;
+        log!("renderer initialized");
         let fonts = FontSystem::new();
+        log!("fonts cached");
         let cache = SwashCache::new();
 
         Ok(Self {
@@ -29,13 +31,29 @@ impl State {
             let mut dmabuf = surface.db.export()?;
             let mut target = self.renderer.pixman.bind(&mut dmabuf)?;
             let size = target.size().to_logical(1, Normal).to_physical(1);
+            let rect = Rectangle::from_size(size);
             let mut frame =
                 self.renderer.pixman.render(&mut target, size, Normal)?;
-            frame.clear(
-                Color32F::new(0.7, 0.4, 1.0, 1.0),
-                &[Rectangle::from_size(size)],
-            )?;
+            frame.clear(Color32F::new(0.7, 0.4, 1.0, 1.0), &[rect])?;
             frame.finish()?;
+            let plane = PlaneState {
+                handle: surface.surface.plane(),
+                config: Some(PlaneConfig {
+                    src: rect
+                        .to_logical(1)
+                        .to_buffer(1, Normal, &size.to_logical(1))
+                        .to_f64(),
+                    dst: rect,
+                    transform: Normal,
+                    alpha: 1.0,
+                    damage_clips: None,
+                    fb: *surface.fb.as_ref(),
+                    fence: None,
+                }),
+            };
+            log!("flipping...");
+            surface.flipping = true;
+            surface.surface.page_flip([plane], true)?;
         }
         Ok(())
     }

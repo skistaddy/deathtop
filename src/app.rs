@@ -10,6 +10,17 @@ macro_rules! log {
     ($($arg:tt)*) => {{
         #[cfg(debug_assertions)]
         if debug() {
+            let ms = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis();
+            print!(
+                "{:02}:{:02}:{:02}.{:03} ",
+                ms / 3_600_000 % 24,
+                ms / 60_000 % 60,
+                ms / 1000 % 60,
+                ms % 1000,
+            );
             println!($($arg)*);
         }
     }};
@@ -68,9 +79,19 @@ impl State {
 pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
     DEBUG.store(config.debug, Relaxed);
 
+    let (session, notifier) = match LibSeatSession::new() {
+        Ok(tuple) => {
+            log!("seat granted");
+            tuple
+        }
+        Err(e) => {
+            log!("seat denied");
+            return Err(e.into());
+        }
+    };
     let mut event_loop: EventLoop<'static, State> = EventLoop::try_new()?;
+    log!("event loop started");
     let loop_signal = event_loop.get_signal();
-    let (session, notifier) = LibSeatSession::new()?;
     let renderer = Pixman::new()?;
 
     let mut state = State {

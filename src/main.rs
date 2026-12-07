@@ -9,9 +9,12 @@ mod term;
 
 use crate::imports::*;
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> ExitCode {
     let args = Args::parse();
     let config = Config::default();
 
-    crate::app::run(config)
+    match crate::app::run(config) {
+        Ok(_) => ExitCode::from(0),
+        Err(_) => ExitCode::from(1),
+    }
 }

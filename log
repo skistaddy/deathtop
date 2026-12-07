@@ -1,26 +1,33 @@
-drm card added "/dev/dri/card0"
-drm card added "/dev/dri/card1"
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-unhandled input event
-receiving events
-escape pressed -> stopping
+13:58:13.428 seat granted
+13:58:13.428 event loop started
+13:58:13.428 renderer initialized
+13:58:13.440 fonts cached
+13:58:13.449 drm card added "/dev/dri/card1"
+13:58:13.451 flipping...
+13:58:13.453 drm card added "/dev/dri/card0"
+13:58:13.478 surface flipped
+13:58:13.478 surface flipped
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 unhandled input event
+13:58:15.000 receiving events
+13:58:15.000 escape pressed -> stopping
