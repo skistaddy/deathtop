@@ -1,32 +1,29 @@
 use crate::imports::*;
 
-pub struct Surface {
-    pub surface: DrmSurface,
-    pub db: DumbBuffer,
-    pub fb: DumbFramebuffer,
-    pub flipping: bool,
-}
+pub type Output = DrmCompositor<DumbAllocator, DrmDeviceFd, (), DrmDeviceFd>;
 
 pub struct Card {
     pub drm: DrmDevice,
     pub gbm: Option<GbmDevice<DrmDevice>>,
-    pub surfaces: HashMap<crtc::Handle, Surface>,
+    pub surfaces: HashMap<crtc::Handle, Output>,
     pub token: RegistrationToken,
 }
 
 pub fn get_surfaces(
     device: &mut DrmDevice,
-) -> Result<HashMap<crtc::Handle, Surface>, Box<dyn Error>> {
+) -> Result<HashMap<crtc::Handle, Output>, Box<dyn Error>> {
     let fd = device.device_fd().clone();
     let mut alloc = DumbAllocator::new(fd.clone());
     let info = fd.resource_handles()?;
-    let mut surfaces = HashMap::<crtc::Handle, Surface>::new();
+    let mut surfaces = HashMap::<crtc::Handle, Output>::new();
 
     for handle in info.connectors() {
         let Ok(conn) = fd.get_connector(*handle, false) else {
+            log!("couldn't access connector {handle:?}");
             continue;
         };
         if conn.state() != connector::State::Connected {
+            log!("connector {handle:?} disconnected");
             continue;
         }
 
@@ -43,40 +40,52 @@ pub fn get_surfaces(
                     .find(|c| !surfaces.contains_key(c))
             })
         else {
+            log!("no matching crtc for connector {handle:?}");
             continue;
         };
 
-        let mode = conn
+        let Some(mode) = conn
             .modes()
             .iter()
             .find(|m| m.mode_type().contains(ModeTypeFlags::PREFERRED))
             .or_else(|| conn.modes().first())
-            .ok_or("no modes for connector")?;
+        else {
+            log!("no modes for connector {handle:?}");
+            continue;
+        };
 
-        let surface = device
-            .create_surface(crtc, *mode, &[*handle])
-            .expect("couldn't create drmsurface");
+        let Ok(surface) = device.create_surface(crtc, *mode, &[*handle]) else {
+            log!("couldn't create drmsurface");
+            continue;
+        };
 
         let (w, h) = mode.size();
-        let Ok(db) =
-            // Invalid = no explicit modifier, driver assumes the layout
-            alloc.create_buffer(w as u32, h as u32, Xrgb8888, &[Invalid])
-        else {
-            continue;
+        let output_mode_source = OutputModeSource::Static {
+            size: Size::new(w as i32, h as i32),
+            scale: Scale { x: 1.0, y: 1.0 },
+            transform: Normal,
         };
-        let Ok(fb) = framebuffer_from_dumb_buffer(&fd, &db, false) else {
+        let allocator = DumbAllocator::new(fd.clone());
+        let cursor_size = device.cursor_size();
+        let Ok(compositor) = Output::new(
+            output_mode_source,
+            surface,
+            None,
+            allocator,
+            fd.clone(),
+            [Xrgb8888],
+            [Format {
+                code: Xrgb8888,
+                modifier: Invalid,
+            }],
+            cursor_size,
+            None,
+        ) else {
+            log!("failed to create compositor");
             continue;
         };
 
-        surfaces.insert(
-            crtc,
-            Surface {
-                surface,
-                db,
-                fb,
-                flipping: false,
-            },
-        );
+        surfaces.insert(crtc, compositor);
     }
 
     Ok(surfaces)
@@ -91,8 +100,8 @@ impl State {
                     .get_mut(&dev)
                     .and_then(|card| card.surfaces.get_mut(&crtc))
                 {
+                    surface.frame_submitted();
                     log!("surface flipped");
-                    surface.flipping = false;
                 }
             }
             DrmEvent::Error(err) => {
@@ -118,27 +127,6 @@ impl State {
                 .insert_source(notifier, move |event, _, state| {
                     state.on_drm_event(id, event);
                 })?;
-
-        for s in surfaces.values() {
-            let handle = s.surface.plane();
-            let (w, h) = s.surface.current_mode().size();
-
-            let plane = PlaneState {
-                handle,
-                config: Some(PlaneConfig {
-                    src: Rectangle::from_size(Size::new(w as f64, h as f64)),
-                    dst: Rectangle::from_size(Size::new(w as i32, h as i32)),
-                    transform: Normal,
-                    alpha: 1.0,
-                    damage_clips: None,
-                    fb: *s.fb.as_ref(),
-                    fence: None,
-                }),
-            };
-            if let Err(e) = s.surface.commit([plane], true) {
-                log!("first commit to {id:?} failed: {e:?}");
-            }
-        }
 
         self.cards.insert(
             id,

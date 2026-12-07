@@ -15,10 +15,10 @@ pub(crate) use {
     smithay::{
         backend::{
             allocator::{
-                Allocator, Fourcc::*, Modifier::*, dmabuf::AsDmabuf, dumb::*,
-                gbm::GbmDevice,
+                Allocator, Format, Fourcc::*, Modifier::*, dmabuf::AsDmabuf,
+                dumb::*, gbm::GbmDevice,
             },
-            drm::{dumb::*, *},
+            drm::{compositor::*, dumb::*, *},
             input::{
                 self, AbsolutePositionEvent, Axis, InputEvent, KeyState,
                 KeyboardKeyEvent, PointerAxisEvent, PointerMotionEvent,
@@ -28,10 +28,11 @@ pub(crate) use {
                 Bind, Color32F, Frame, Renderer, Texture,
                 damage::OutputDamageTracker,
                 element::{
-                    Kind,
+                    Id, Kind,
                     memory::{
                         MemoryRenderBuffer, MemoryRenderBufferRenderElement,
                     },
+                    solid::SolidColorRenderElement,
                 },
                 pixman::*,
             },
@@ -41,6 +42,7 @@ pub(crate) use {
             },
             udev::{UdevBackend, UdevEvent},
         },
+        output::*,
         reexports::{
             calloop::{EventLoop, LoopHandle, LoopSignal, RegistrationToken},
             drm::{

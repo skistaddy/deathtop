@@ -20,7 +20,8 @@ smithay = {
         "backend_libinput", 
         "backend_session_libseat", 
         "backend_udev", 
-        "renderer_pixman"
+        "renderer_pixman",
+        "wayland_frontend",
     ]
 }
 

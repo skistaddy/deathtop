@@ -4,6 +4,7 @@ pub struct Config {
     pub atomic: bool,
     pub cards: Option<Vec<PathBuf>>,
     pub debug: bool,
+    pub takeover: bool,
 }
 
 impl Default for Config {
@@ -12,6 +13,7 @@ impl Default for Config {
             atomic: false,
             cards: None,
             debug: cfg!(debug_assertions),
+            takeover: false,
         }
     }
 }
