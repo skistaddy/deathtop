@@ -27,11 +27,13 @@ macro_rules! log {
 }
 
 pub struct State {
+    pub config: Config,
     pub loop_signal: LoopSignal,
     pub handle: LoopHandle<'static, State>,
     pub session: LibSeatSession,
     pub cards: HashMap<Dev, Card>,
-    pub renderer: Pixman,
+    pub gfx: Gfx,
+    pub ttys: HashMap<u64, Tty>,
 }
 
 impl State {
@@ -41,14 +43,17 @@ impl State {
     ) -> Result<(), Box<dyn Error>> {
         match event {
             UdevEvent::Added { device_id, path } => {
-                self.add_card(device_id, path.to_path_buf())?;
+                let (id, mut card) =
+                    self.add_card(device_id, path.to_path_buf())?;
+                card.get_surfaces();
+                self.cards.insert(id, card);
                 self.init(device_id);
             }
             UdevEvent::Changed { device_id } => {
                 let Some(card) = self.cards.get_mut(&device_id) else {
                     return Ok(());
                 };
-                card.surfaces = get_surfaces(&mut card.drm)?;
+                card.get_surfaces();
             }
             UdevEvent::Removed { device_id } => {
                 let Some(card) = self.cards.remove(&device_id) else {
@@ -92,14 +97,15 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
     let mut event_loop: EventLoop<'static, State> = EventLoop::try_new()?;
     log!("event loop started");
     let loop_signal = event_loop.get_signal();
-    let renderer = Pixman::new()?;
 
     let mut state = State {
+        config,
         loop_signal,
         handle: event_loop.handle(),
         session,
         cards: HashMap::<Dev, Card>::new(),
-        renderer,
+        ttys: HashMap::<u64, Tty>::new(),
+        gfx: Gfx::new()?,
     };
 
     event_loop.handle().insert_source(

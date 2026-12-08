@@ -4,6 +4,7 @@ pub struct Config {
     pub atomic: bool,
     pub cards: Option<Vec<PathBuf>>,
     pub debug: bool,
+    pub font_size: f32,
     pub takeover: bool,
 }
 
@@ -13,6 +14,7 @@ impl Default for Config {
             atomic: false,
             cards: None,
             debug: cfg!(debug_assertions),
+            font_size: 15.0,
             takeover: false,
         }
     }

@@ -1,12 +1,12 @@
 use crate::imports::*;
 
-pub struct Pixman {
+pub struct Gfx {
     pub pixman: PixmanRenderer,
     pub fonts: FontSystem,
     pub cache: SwashCache,
 }
 
-impl Pixman {
+impl Gfx {
     pub fn new() -> Result<Self, Box<dyn Error>> {
         let pixman = PixmanRenderer::new()?;
         log!("renderer initialized");
@@ -27,8 +27,9 @@ impl State {
         let Some(card) = self.cards.get_mut(&dev) else {
             return Ok(());
         };
+
         for surface in card.surfaces.values_mut() {
-            let size = surface.current_mode().size();
+            let size = surface.compositor.current_mode().size();
             let color = Color32F::new(0.7, 0.4, 1.0, 1.0);
 
             let fill = SolidColorRenderElement::new(
@@ -38,13 +39,13 @@ impl State {
                 color,
                 Kind::Unspecified,
             );
-            surface.render_frame(
-                &mut self.renderer.pixman,
+            surface.compositor.render_frame(
+                &mut self.gfx.pixman,
                 &[fill],
                 color,
                 FrameFlags::DEFAULT,
-            );
-            surface.queue_frame(());
+            )?;
+            surface.compositor.queue_frame(())?;
         }
         Ok(())
     }

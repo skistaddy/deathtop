@@ -2,10 +2,10 @@ mod app;
 mod args;
 mod config;
 mod drm;
+mod gfx;
 mod imports;
 mod input;
-mod render;
-mod term;
+mod tty;
 
 use crate::imports::*;
 

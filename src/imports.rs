@@ -3,20 +3,20 @@ pub(crate) use {
     crate::args::Args,
     crate::config::*,
     crate::drm::*,
+    crate::gfx::*,
     crate::input::*,
     crate::log,
-    crate::render::*,
+    crate::tty::*,
     clap::{Parser, Subcommand},
     cosmic_text::{
-        Attrs, Buffer as TextBuffer, Color, FontSystem, Metrics, Shaping,
-        SwashCache,
+        Attrs, Buffer as TextBuffer, Color, Family, FontSystem, Metrics,
+        Renderer as CosmicRenderer, Shaping, SwashCache,
     },
     rustix::fs::{Dev, OFlags},
     smithay::{
         backend::{
             allocator::{
-                Allocator, Format, Fourcc::*, Modifier::*, dmabuf::AsDmabuf,
-                dumb::*, gbm::GbmDevice,
+                Format, Fourcc::*, Modifier::*, dumb::*, gbm::GbmDevice,
             },
             drm::{compositor::*, dumb::*, *},
             input::{
@@ -42,14 +42,14 @@ pub(crate) use {
             },
             udev::{UdevBackend, UdevEvent},
         },
-        output::*,
+        output::OutputModeSource,
         reexports::{
             calloop::{EventLoop, LoopHandle, LoopSignal, RegistrationToken},
             drm::{
                 buffer,
                 control::{
-                    Device as ControlDevice, Mode, ModeTypeFlags, connector,
-                    crtc,
+                    Device as ControlDevice, Mode, ModeTypeFlags,
+                    ResourceHandles, connector, crtc,
                 },
             },
             input::Libinput,
