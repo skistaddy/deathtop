@@ -1,29 +1,8 @@
-use crate::imports::*;
+use crate::*;
 
 static DEBUG: AtomicBool = AtomicBool::new(false);
 pub fn debug() -> bool {
     DEBUG.load(Relaxed)
-}
-
-#[macro_export]
-macro_rules! log {
-    ($($arg:tt)*) => {{
-        #[cfg(debug_assertions)]
-        if debug() {
-            let ms = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_millis();
-            print!(
-                "{:02}:{:02}:{:02}.{:03} ",
-                ms / 3_600_000 % 24,
-                ms / 60_000 % 60,
-                ms / 1000 % 60,
-                ms % 1000,
-            );
-            println!($($arg)*);
-        }
-    }};
 }
 
 pub struct State {
@@ -90,8 +69,7 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
             tuple
         }
         Err(e) => {
-            log!("seat denied");
-            return Err(e.into());
+            return Err("seat denied".into());
         }
     };
     let mut event_loop: EventLoop<'static, State> = EventLoop::try_new()?;

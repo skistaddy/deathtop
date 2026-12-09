@@ -1,11 +1,10 @@
-use crate::imports::*;
+use crate::*;
 
 impl State {
     pub fn on_input_event<B: input::InputBackend>(
         &mut self,
         event: InputEvent<B>,
     ) {
-        log!("receiving events");
         match event {
             InputEvent::Keyboard { event, .. } => {
                 let code = u32::from(event.key_code());

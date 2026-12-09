@@ -1,4 +1,4 @@
-use crate::imports::*;
+use crate::*;
 
 pub type Compositor =
     DrmCompositor<DumbAllocator, DrmDeviceFd, (), DrmDeviceFd>;
@@ -30,8 +30,18 @@ impl Card {
             return Err(err.into());
         };
         if conn.state() != connector::State::Connected {
-            return Err("connector wasn't connected".into());
+            return Err(format!(
+                "connector {:?} {:?} wasn't connected",
+                conn.interface(),
+                conn.interface_id()
+            )
+            .into());
         }
+        log!(
+            "connected to {:?} {:?}",
+            conn.interface(),
+            conn.interface_id()
+        );
 
         let Some(crtc) = conn
             .current_encoder()

@@ -1,4 +1,4 @@
-use crate::imports::*;
+use crate::*;
 
 pub struct Config {
     pub atomic: bool,
