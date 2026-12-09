@@ -19,6 +19,7 @@ pub use {
         Attrs, Buffer as TextBuffer, Color, Family, FontSystem, Metrics,
         Renderer as CosmicRenderer, Shaping, SwashCache,
     },
+    nix::unistd::{Uid, User},
     rustix::fs::{Dev, OFlags},
     smithay::{
         backend::{
@@ -90,5 +91,13 @@ macro_rules! log {
             );
             println!($($arg)*);
         }
+    }};
+}
+
+#[macro_export]
+macro_rules! err {
+    ($($arg:tt)*) => {{
+        #[cfg(debug_assertions)]
+        Err(format!($($arg)*).into())
     }};
 }

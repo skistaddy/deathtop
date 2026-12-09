@@ -29,7 +29,7 @@ impl State {
         };
 
         for surface in card.surfaces.values_mut() {
-            let size = surface.compositor.current_mode().size();
+            let size = surface.current_mode().size();
             let color = Color32F::new(0.7, 0.4, 1.0, 1.0);
 
             let fill = SolidColorRenderElement::new(
@@ -39,13 +39,13 @@ impl State {
                 color,
                 Kind::Unspecified,
             );
-            surface.compositor.render_frame(
+            surface.render_frame(
                 &mut self.gfx.pixman,
                 &[fill],
                 color,
                 FrameFlags::DEFAULT,
             )?;
-            surface.compositor.queue_frame(())?;
+            surface.queue_frame(())?;
         }
         Ok(())
     }

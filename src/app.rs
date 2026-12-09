@@ -12,7 +12,7 @@ pub struct State {
     pub session: LibSeatSession,
     pub cards: HashMap<Dev, Card>,
     pub gfx: Gfx,
-    pub ttys: HashMap<u64, Tty>,
+    pub ttys: HashMap<(Dev, crtc::Handle), Tty>,
 }
 
 impl State {
@@ -24,15 +24,21 @@ impl State {
             UdevEvent::Added { device_id, path } => {
                 let (id, mut card) =
                     self.add_card(device_id, path.to_path_buf())?;
-                card.get_surfaces();
+                card.get_surfaces()?;
+                for (handle, surface) in &mut card.surfaces {
+                    self.add_tty(device_id, handle);
+                }
                 self.cards.insert(id, card);
-                self.init(device_id);
+                self.init(device_id)?;
             }
             UdevEvent::Changed { device_id } => {
-                let Some(card) = self.cards.get_mut(&device_id) else {
-                    return Ok(());
-                };
-                card.get_surfaces();
+                {
+                    let Some(card) = self.cards.get_mut(&device_id) else {
+                        return Ok(());
+                    };
+                    card.get_surfaces();
+                }
+                self.init(device_id);
             }
             UdevEvent::Removed { device_id } => {
                 let Some(card) = self.cards.remove(&device_id) else {
@@ -68,8 +74,8 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
             log!("seat granted");
             tuple
         }
-        Err(e) => {
-            return Err("seat denied".into());
+        Err(_) => {
+            return err!("seat denied");
         }
     };
     let mut event_loop: EventLoop<'static, State> = EventLoop::try_new()?;
@@ -82,8 +88,8 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
         handle: event_loop.handle(),
         session,
         cards: HashMap::<Dev, Card>::new(),
-        ttys: HashMap::<u64, Tty>::new(),
         gfx: Gfx::new()?,
+        ttys: HashMap::<(Dev, crtc::Handle), Tty>::new(),
     };
 
     event_loop.handle().insert_source(
@@ -115,7 +121,7 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
         Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
             LibinputSessionInterface::from(state.session.clone()),
         );
-    libinput_context.udev_assign_seat(&state.session.seat());
+    let _ = libinput_context.udev_assign_seat(&state.session.seat());
     let libinput_backend = LibinputInputBackend::new(libinput_context);
 
     event_loop.handle().insert_source(
