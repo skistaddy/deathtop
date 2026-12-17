@@ -17,7 +17,7 @@ impl Default for Config {
             exec: vec![],
             cards: None,
             debug: cfg!(debug_assertions),
-            font_size: 15.0,
+            font_size: 20.0,
             takeover: false,
         }
     }

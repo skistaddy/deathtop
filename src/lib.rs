@@ -76,7 +76,9 @@ pub use {
             },
             input::Libinput,
         },
-        utils::{DeviceFd, Point, Rectangle, Scale, Size, Transform::*},
+        utils::{
+            DeviceFd, Physical, Point, Rectangle, Scale, Size, Transform::*,
+        },
     },
     std::{
         collections::HashMap,

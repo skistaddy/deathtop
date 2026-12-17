@@ -17,17 +17,31 @@ pub struct Tty {
 }
 
 impl State {
-    pub fn on_stdout(&mut self, dev: &Dev, crtc: crtc::Handle, stdout: String) {
-        let tty = &mut self
+    pub fn on_stdout(
+        &mut self,
+        dev: &Dev,
+        crtc: crtc::Handle,
+        stdout: String,
+    ) -> Result<(), Box<dyn Error>> {
+        let surface = &mut self
             .cards
-            .get_mut(&dev)
+            .get_mut(dev)
             .unwrap()
             .surfaces
             .get_mut(&crtc)
-            .unwrap()
-            .tty;
-        tty.buffer
-            .set_text(&stdout, &tty.attrs, Shaping::Advanced, None);
+            .unwrap();
+        surface.tty.buffer.set_text(
+            &stdout,
+            &surface.tty.attrs,
+            Shaping::Advanced,
+            None,
+        );
+        surface
+            .tty
+            .buffer
+            .shape_until_scroll(&mut self.gfx.fonts, false);
+        surface.render(&mut self.gfx)?;
+        Ok(())
     }
 
     pub fn new_tty(
