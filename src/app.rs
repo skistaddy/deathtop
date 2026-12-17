@@ -13,7 +13,6 @@ pub struct State {
     pub session: LibSeatSession,
     pub cards: HashMap<Dev, Card>,
     pub gfx: Gfx,
-    pub ttys: HashMap<(Dev, crtc::Handle), Tty>,
     pub active: Option<(Dev, crtc::Handle)>,
 }
 
@@ -24,27 +23,11 @@ impl State {
     ) -> Result<(), Box<dyn Error>> {
         match event {
             UdevEvent::Added { device_id, path } => {
-                let (id, mut card) =
-                    self.add_card(device_id, path.to_path_buf())?;
-                card.get_surfaces()?;
-                self.cards.insert(id, card);
-                let handles: Vec<_> =
-                    self.cards[&id].surfaces.keys().copied().collect();
-                for handle in handles {
-                    if let Err(e) = self.add_tty(device_id, &handle) {
-                        log!("{e}");
-                    }
-                }
+                self.add_card(device_id, path.to_path_buf())?;
                 self.init(device_id)?;
             }
             UdevEvent::Changed { device_id } => {
-                {
-                    let Some(card) = self.cards.get_mut(&device_id) else {
-                        return Ok(());
-                    };
-                    card.get_surfaces()?;
-                }
-                self.init(device_id)?;
+                self.get_surfaces(device_id)?;
             }
             UdevEvent::Removed { device_id } => {
                 let Some(card) = self.cards.remove(&device_id) else {
@@ -95,7 +78,6 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
         session,
         cards: HashMap::<Dev, Card>::new(),
         gfx: Gfx::new()?,
-        ttys: HashMap::<(Dev, crtc::Handle), Tty>::new(),
         active: None,
     };
 

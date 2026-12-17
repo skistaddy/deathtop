@@ -4,23 +4,32 @@ pub type Compositor =
     DrmCompositor<DumbAllocator, DrmDeviceFd, (), DrmDeviceFd>;
 
 #[derive(Debug)]
+pub struct Surface {
+    pub compositor: Compositor,
+    pub tty: Tty,
+}
+
+#[derive(Debug)]
 pub struct Card {
     pub dev: Dev,
     pub fd: DrmDeviceFd,
     pub drm: DrmDevice,
     pub gbm: Option<GbmDevice<DrmDevice>>,
-    pub surfaces: HashMap<crtc::Handle, Compositor>,
+    pub surfaces: HashMap<crtc::Handle, Surface>,
     pub token: RegistrationToken,
 }
 
-impl Card {
+impl State {
     pub fn get_surface(
         &mut self,
+        dev: &Dev,
         connector: &connector::Handle,
-    ) -> Result<(crtc::Handle, Compositor), Box<dyn Error>> {
-        let device = &mut self.drm;
-        let info = self.fd.clone().resource_handles()?;
-        let Ok(conn) = self.fd.get_connector(*connector, false) else {
+    ) -> Result<(crtc::Handle, Surface), Box<dyn Error>> {
+        let card = self.cards.get_mut(dev).expect("couldn't access card");
+        let fd = &card.fd;
+        let surfaces = &card.surfaces;
+        let info = fd.clone().resource_handles()?;
+        let Ok(conn) = fd.get_connector(*connector, false) else {
             return err!("couldn't access connector {connector:?}");
         };
         if conn.state() != connector::State::Connected {
@@ -38,15 +47,15 @@ impl Card {
 
         let Some(crtc) = conn
             .current_encoder()
-            .and_then(|e| self.fd.get_encoder(e).ok())
+            .and_then(|e| fd.get_encoder(e).ok())
             .and_then(|e| e.crtc())
-            .filter(|c| !self.surfaces.contains_key(c))
+            .filter(|c| !surfaces.contains_key(c))
             .or_else(|| {
                 conn.encoders()
                     .iter()
-                    .filter_map(|e| self.fd.get_encoder(*e).ok())
+                    .filter_map(|e| fd.get_encoder(*e).ok())
                     .flat_map(|e| info.filter_crtcs(e.possible_crtcs()))
-                    .find(|c| !self.surfaces.contains_key(c))
+                    .find(|c| !surfaces.contains_key(c))
             })
         else {
             return err!("no matching crtc for connector {connector:?}");
@@ -60,8 +69,10 @@ impl Card {
         else {
             return err!("no modes for connector {connector:?}");
         };
+        let mode = *mode;
 
-        let Ok(surface) = device.create_surface(crtc, *mode, &[*connector])
+        let device = &mut card.drm;
+        let Ok(surface) = device.create_surface(crtc, mode, &[*connector])
         else {
             return err!("couldn't create drmsurface");
         };
@@ -72,7 +83,7 @@ impl Card {
             scale: Scale { x: 1.0, y: 1.0 },
             transform: Normal,
         };
-        let allocator = DumbAllocator::new(self.fd.clone());
+        let allocator = DumbAllocator::new(fd.clone());
         let cursor_size = device.cursor_size();
         let formats = [
             Format {
@@ -89,7 +100,7 @@ impl Card {
             surface,
             None,
             allocator,
-            self.fd.clone(),
+            fd.clone(),
             [Argb8888, Xrgb8888],
             formats,
             cursor_size,
@@ -97,41 +108,41 @@ impl Card {
         ) else {
             return err!("failed to create compositor");
         };
+        let tty = self.new_tty(*dev, &crtc, mode.size())?;
+        let surface = Surface { compositor, tty };
 
-        Ok((crtc, compositor))
+        Ok((crtc, surface))
     }
 
-    pub fn get_surfaces(&mut self) -> Result<(), Box<dyn Error>> {
-        let fd = self.fd.clone();
+    pub fn get_surfaces(&mut self, dev: Dev) -> Result<(), Box<dyn Error>> {
+        let fd = self.cards[&dev].fd.clone();
         let info = fd.resource_handles()?;
-        let mut surfaces = HashMap::<crtc::Handle, Compositor>::new();
+        let mut surfaces = HashMap::<crtc::Handle, Surface>::new();
 
         for connector in info.connectors() {
-            let (handle, output) = match self.get_surface(connector) {
-                Ok((h, o)) => (h, o),
+            let (handle, surface) = match self.get_surface(&dev, connector) {
+                Ok((h, s)) => (h, s),
                 Err(e) => {
                     log!("{e}");
                     continue;
                 }
             };
-            surfaces.insert(handle, output);
+            surfaces.insert(handle, surface);
         }
 
-        self.surfaces = surfaces;
+        self.cards.get_mut(&dev).unwrap().surfaces = surfaces;
         Ok(())
     }
-}
 
-impl State {
     pub fn on_drm_event(&mut self, dev: Dev, event: DrmEvent) {
         match event {
             DrmEvent::VBlank(crtc) => {
-                if let Some(compositor) = self
+                if let Some(surface) = self
                     .cards
                     .get_mut(&dev)
                     .and_then(|card| card.surfaces.get_mut(&crtc))
                 {
-                    compositor.frame_submitted();
+                    surface.compositor.frame_submitted();
                     log!("surface flipped");
                 }
             }
@@ -145,7 +156,7 @@ impl State {
         &mut self,
         dev: Dev,
         device_path: PathBuf,
-    ) -> Result<(Dev, Card), Box<dyn Error>> {
+    ) -> Result<(), Box<dyn Error>> {
         let file = self
             .session
             .open(&device_path, OFlags::RDWR | OFlags::CLOEXEC)?;
@@ -166,7 +177,9 @@ impl State {
             surfaces: HashMap::new(),
             token,
         };
+        self.cards.insert(dev, card);
         log!("drm card added {device_path:?}");
-        Ok((dev, card))
+        self.get_surfaces(dev)?;
+        Ok(())
     }
 }

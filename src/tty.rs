@@ -12,25 +12,36 @@ pub struct Tty {
     pub pty: OpenptyResult,
     pub ps: HashMap<u64, Process>,
     pub planes: HashMap<i64, MemoryRenderBuffer>,
+    pub attrs: Attrs<'static>,
     pub buffer: TextBuffer,
 }
 
 impl State {
-    pub fn on_stdout(&mut self, stdout: String) {
-        log!("stdout: {}", stdout);
+    pub fn on_stdout(&mut self, dev: &Dev, crtc: crtc::Handle, stdout: String) {
+        let tty = &mut self
+            .cards
+            .get_mut(&dev)
+            .unwrap()
+            .surfaces
+            .get_mut(&crtc)
+            .unwrap()
+            .tty;
+        tty.buffer
+            .set_text(&stdout, &tty.attrs, Shaping::Advanced, None);
     }
 
-    pub fn add_tty(
+    pub fn new_tty(
         &mut self,
         dev: Dev,
         crtc: &crtc::Handle,
-    ) -> Result<(), Box<dyn Error>> {
-        let (w, h) = self.cards[&dev].surfaces[crtc].current_mode().size();
+        mode: (u16, u16),
+    ) -> Result<Tty, Box<dyn Error>> {
+        let attrs = Attrs::new().family(Family::Monospace);
         let mut buffer = TextBuffer::new(
             &mut self.gfx.fonts,
             Metrics::new(self.config.font_size, self.config.font_size * 1.2),
         );
-        buffer.set_size(Some(w as f32), Some(h as f32));
+        buffer.set_size(Some(mode.0 as f32), Some(mode.1 as f32));
 
         let path = User::from_uid(Uid::current())
             .unwrap_or(None)
@@ -51,8 +62,9 @@ impl State {
                         Ok(())
                     }
                 })
-                .spawn()
-        }?;
+                .spawn()?
+        };
+        log!("{path:?} spawned");
 
         let source = Generic::new(
             File::from(pty.master.try_clone()?),
@@ -62,7 +74,8 @@ impl State {
             },
             CalloopMode::Level,
         );
-        self.handle.insert_source(source, |_, file, state| {
+        let crtc = *crtc;
+        self.handle.insert_source(source, move |_, file, state| {
             let mut stdout = Vec::new();
             match (&**file).read_to_end(&mut stdout) {
                 Ok(_) => {}
@@ -73,7 +86,7 @@ impl State {
                 }
             }
             let stdstr = String::from_utf8_lossy(&stdout).into();
-            state.on_stdout(stdstr);
+            state.on_stdout(&dev.clone(), crtc, stdstr);
             Ok(PostAction::Continue)
         })?;
 
@@ -81,9 +94,9 @@ impl State {
             pty,
             ps: HashMap::new(),
             planes: HashMap::new(),
+            attrs,
             buffer,
         };
-        self.ttys.insert((dev, *crtc), tty);
-        Ok(())
+        Ok(tty)
     }
 }
