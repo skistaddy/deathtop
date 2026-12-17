@@ -28,4 +28,5 @@ smithay = {
         "wayland_frontend",
     ]
 }
+vte = "0.15.0"
 

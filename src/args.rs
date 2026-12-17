@@ -11,15 +11,7 @@ pub struct Args {
     #[arg(short, long)]
     pub debug: bool,
 
-    #[command(subcommand)]
-    pub command: Option<Command>,
-
     /// Starting command
     #[arg(last = true, value_name = "CMD")]
     pub exec: Vec<String>,
-}
-
-#[derive(Subcommand, Debug)]
-pub enum Command {
-    Clients,
 }

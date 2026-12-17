@@ -19,7 +19,16 @@ pub use {
         Attrs, Buffer as TextBuffer, Color, Family, FontSystem, Metrics,
         Renderer as CosmicRenderer, Shaping, SwashCache,
     },
-    nix::unistd::{Uid, User},
+    nix::{
+        fcntl::{FcntlArg, OFlag, fcntl},
+        libc::{TIOCSCTTY, cc_t, ioctl},
+        pty::{OpenptyResult, PtyMaster, Winsize, openpty},
+        sys::termios::{
+            ControlFlags, InputFlags, LocalFlags, OutputFlags, Termios,
+            tcgetattr,
+        },
+        unistd::{Pid, Uid, User, setsid},
+    },
     rustix::fs::{Dev, OFlags},
     smithay::{
         backend::{
@@ -53,7 +62,11 @@ pub use {
         },
         output::OutputModeSource,
         reexports::{
-            calloop::{EventLoop, LoopHandle, LoopSignal, RegistrationToken},
+            calloop::{
+                EventLoop, Interest, LoopHandle, LoopSignal,
+                Mode as CalloopMode, PostAction, RegistrationToken,
+                generic::Generic,
+            },
             drm::{
                 buffer,
                 control::{
@@ -65,12 +78,20 @@ pub use {
         },
         utils::{DeviceFd, Point, Rectangle, Scale, Size, Transform::*},
     },
-    std::collections::HashMap,
-    std::error::Error,
-    std::path::{Path, PathBuf},
-    std::process::ExitCode,
-    std::sync::atomic::{AtomicBool, Ordering::Relaxed},
-    std::time::{SystemTime, UNIX_EPOCH},
+    std::{
+        collections::HashMap,
+        error::Error,
+        fs::File,
+        io::{Error as IoError, ErrorKind, Read},
+        os::{
+            fd::{AsFd, OwnedFd},
+            unix::process::CommandExt,
+        },
+        path::{Path, PathBuf},
+        process::{Command, ExitCode, Stdio},
+        sync::atomic::{AtomicBool, Ordering::Relaxed},
+        time::{SystemTime, UNIX_EPOCH},
+    },
 };
 
 #[macro_export]
@@ -83,7 +104,7 @@ macro_rules! log {
                 .unwrap()
                 .as_millis();
             print!(
-                "{:02}:{:02}:{:02}.{:03} ",
+                "{:02}:{:02}:{:02}.{:04} ",
                 ms / 3_600_000 % 24,
                 ms / 60_000 % 60,
                 ms / 1000 % 60,

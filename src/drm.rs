@@ -3,6 +3,7 @@ use crate::*;
 pub type Compositor =
     DrmCompositor<DumbAllocator, DrmDeviceFd, (), DrmDeviceFd>;
 
+#[derive(Debug)]
 pub struct Card {
     pub dev: Dev,
     pub fd: DrmDeviceFd,

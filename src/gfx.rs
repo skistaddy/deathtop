@@ -1,5 +1,6 @@
 use crate::*;
 
+#[derive(Debug)]
 pub struct Gfx {
     pub pixman: PixmanRenderer,
     pub fonts: FontSystem,

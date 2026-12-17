@@ -5,6 +5,7 @@ pub fn debug() -> bool {
     DEBUG.load(Relaxed)
 }
 
+#[derive(Debug)]
 pub struct State {
     pub config: Config,
     pub loop_signal: LoopSignal,
@@ -13,6 +14,7 @@ pub struct State {
     pub cards: HashMap<Dev, Card>,
     pub gfx: Gfx,
     pub ttys: HashMap<(Dev, crtc::Handle), Tty>,
+    pub active: Option<(Dev, crtc::Handle)>,
 }
 
 impl State {
@@ -25,10 +27,14 @@ impl State {
                 let (id, mut card) =
                     self.add_card(device_id, path.to_path_buf())?;
                 card.get_surfaces()?;
-                for (handle, surface) in &mut card.surfaces {
-                    self.add_tty(device_id, handle);
-                }
                 self.cards.insert(id, card);
+                let handles: Vec<_> =
+                    self.cards[&id].surfaces.keys().copied().collect();
+                for handle in handles {
+                    if let Err(e) = self.add_tty(device_id, &handle) {
+                        log!("{e}");
+                    }
+                }
                 self.init(device_id)?;
             }
             UdevEvent::Changed { device_id } => {
@@ -36,9 +42,9 @@ impl State {
                     let Some(card) = self.cards.get_mut(&device_id) else {
                         return Ok(());
                     };
-                    card.get_surfaces();
+                    card.get_surfaces()?;
                 }
-                self.init(device_id);
+                self.init(device_id)?;
             }
             UdevEvent::Removed { device_id } => {
                 let Some(card) = self.cards.remove(&device_id) else {
@@ -90,6 +96,7 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
         cards: HashMap::<Dev, Card>::new(),
         gfx: Gfx::new()?,
         ttys: HashMap::<(Dev, crtc::Handle), Tty>::new(),
+        active: None,
     };
 
     event_loop.handle().insert_source(
